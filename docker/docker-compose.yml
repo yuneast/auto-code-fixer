@@ -1,0 +1,50 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: redis-server ${REDIS_PASSWORD:+--requirepass $REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: auto-code-fixer-api:latest
+    ports:
+      - "${API_PORT:-8000}:8000"
+    env_file:
+      - ../.env
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=redis
+    restart: unless-stopped
+
+  celery:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.celery
+    image: auto-code-fixer-celery:latest
+    env_file:
+      - ../.env
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=redis
+    restart: unless-stopped
+
+  flower:
+    image: mher/flower:2.0.1
+    command: >
+      celery --broker=redis://${REDIS_PASSWORD:+:$REDIS_PASSWORD@}redis:${REDIS_PORT:-6379}/${REDIS_DB:-0} flower --port=5555
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+volumes:
+  redis-data:

@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+# git, Node.js (Claude Code CLI 실행에 필요)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc python3-dev git curl \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+# Claude Code CLI 설치
+RUN npm install -g @anthropic-ai/claude-code@latest
+
+RUN useradd -m -s /bin/bash appuser
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app/ ./app/
+
+RUN chown -R appuser:appuser /app
+USER appuser
+
+CMD ["celery", "-A", "app.core.celery_app", "worker", "--loglevel=info"]
